@@ -1,5 +1,35 @@
 @import "tailwindcss";
 
+/* =========================================================
+   Lunex Auto tokens
+   Warm near-black surfaces, cream for the one filled action,
+   orange for highlights. Flat tiles with hairline borders.
+   ========================================================= */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-bg: #0b0705;
+  --color-tile: #150e0a;
+  --color-tile-hi: #1e1510;
+  --color-pop: #1b130e;
+  --color-line: rgb(251 241 230 / 0.08);
+  --color-line-hi: rgb(251 241 230 / 0.18);
+  --color-fill: rgb(251 241 230 / 0.055);
+  --color-fill-hi: rgb(251 241 230 / 0.1);
+  --color-ink: #fbf1e6;
+  --color-dim: rgb(251 241 230 / 0.62);
+  --color-faint: rgb(251 241 230 / 0.4);
+  --color-solid: #fbf1e6;
+  --color-on-solid: #170e08;
+  --color-brand: #e26a18;
+  --color-brand-soft: #f5a65b;
+  --color-ok: #6fd39b;
+  --color-warn: #f2b44b;
+  --color-bad: #ff7b6b;
+
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 :root {
   --bg: #050302;
   --surface: #140b06;
@@ -16,17 +46,10 @@ html,
 body {
   background-color: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue",
-    system-ui, sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-h1,
-h2,
-h3 {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", system-ui,
-    sans-serif;
 }
 
 .lunex-glass {
@@ -47,6 +70,554 @@ h3 {
   text-shadow: 0 2px 16px rgba(5, 3, 2, 0.9);
 }
 
+/* =========================================================
+   Dashboard building blocks (dx-*)
+   Kept in the components layer so utilities can still override.
+   ========================================================= */
+@layer components {
+  .dx {
+    background: var(--color-bg);
+    color: var(--color-ink);
+    color-scheme: dark;
+  }
+
+  .dx :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  .dx ::selection {
+    background: rgb(226 106 24 / 0.35);
+  }
+
+  .dx-num {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  /* ----- Tiles and rows ----- */
+  .dx-tile {
+    border: 1px solid var(--color-line);
+    border-radius: 20px;
+    background: var(--color-tile);
+    overflow: hidden;
+  }
+
+  .dx-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-height: 60px;
+    padding: 12px 16px;
+    text-align: left;
+    color: inherit;
+  }
+
+  .dx-tile > .dx-row + .dx-row,
+  .dx-tile > * + .dx-row,
+  .dx-rule {
+    border-top: 1px solid var(--color-line);
+  }
+
+  :is(a, button).dx-row {
+    cursor: pointer;
+    transition: background 0.18s ease;
+  }
+
+  :is(a, button).dx-row:hover {
+    background: var(--color-fill);
+  }
+
+  .dx-row-text {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .dx-row-text > b {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.012em;
+  }
+
+  .dx-row-text > span {
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--color-dim);
+  }
+
+  .dx-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 24px;
+    margin: 0 4px 10px;
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    color: var(--color-dim);
+  }
+
+  /* ----- Buttons ----- */
+  .dx-btn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 18px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background 0.18s ease,
+      border-color 0.18s ease,
+      color 0.18s ease,
+      transform 0.12s ease;
+  }
+
+  .dx-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .dx-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .dx-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .dx-btn.is-sm {
+    height: 32px;
+    padding: 0 13px;
+    font-size: 13px;
+  }
+
+  .dx-btn.is-sm svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .dx-btn.is-solid {
+    background: var(--color-solid);
+    color: var(--color-on-solid);
+  }
+
+  .dx-btn.is-solid:hover:not(:disabled) {
+    background: #ffffff;
+  }
+
+  .dx-btn.is-brand {
+    background: var(--color-brand);
+    color: #ffffff;
+  }
+
+  .dx-btn.is-brand:hover:not(:disabled) {
+    background: #ee7a2a;
+  }
+
+  .dx-btn.is-ghost {
+    border-color: var(--color-line-hi);
+    background: transparent;
+    color: var(--color-ink);
+  }
+
+  .dx-btn.is-ghost:hover:not(:disabled) {
+    background: var(--color-fill);
+  }
+
+  .dx-btn.is-quiet {
+    background: var(--color-fill);
+    color: var(--color-ink);
+  }
+
+  .dx-btn.is-quiet:hover:not(:disabled) {
+    background: var(--color-fill-hi);
+  }
+
+  .dx-btn.is-danger {
+    background: rgb(255 123 107 / 0.14);
+    color: var(--color-bad);
+  }
+
+  .dx-btn.is-danger:hover:not(:disabled) {
+    background: rgb(255 123 107 / 0.22);
+  }
+
+  .dx-ib {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    color: var(--color-dim);
+    cursor: pointer;
+    transition:
+      background 0.18s ease,
+      color 0.18s ease;
+  }
+
+  .dx-ib:hover,
+  .dx-ib[aria-expanded="true"] {
+    background: var(--color-fill);
+    color: var(--color-ink);
+  }
+
+  .dx-ib svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* ----- Badges ----- */
+  .dx-badge {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: var(--color-fill);
+    color: var(--color-dim);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .dx-badge svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .dx-badge.is-brand {
+    background: rgb(226 106 24 / 0.16);
+    color: var(--color-brand-soft);
+  }
+
+  .dx-badge.is-ok {
+    background: rgb(111 211 155 / 0.13);
+    color: var(--color-ok);
+  }
+
+  .dx-badge.is-warn {
+    background: rgb(242 180 75 / 0.14);
+    color: var(--color-warn);
+  }
+
+  .dx-badge.is-bad {
+    background: rgb(255 123 107 / 0.14);
+    color: var(--color-bad);
+  }
+
+  .dx-plate {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 8px;
+    border: 1px solid var(--color-line-hi);
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* ----- Inputs ----- */
+  .dx-input {
+    width: 100%;
+    height: 42px;
+    padding: 0 13px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: var(--color-fill);
+    color: var(--color-ink);
+    font-size: 14.5px;
+    transition:
+      border-color 0.18s ease,
+      background 0.18s ease;
+  }
+
+  textarea.dx-input {
+    height: auto;
+    min-height: 84px;
+    padding: 11px 13px;
+    line-height: 1.45;
+    resize: vertical;
+  }
+
+  .dx-input::placeholder {
+    color: var(--color-faint);
+  }
+
+  .dx-input:hover {
+    background: var(--color-fill-hi);
+  }
+
+  .dx-input:focus,
+  .dx-input[aria-expanded="true"] {
+    border-color: var(--color-line-hi);
+    background: var(--color-tile-hi);
+    outline: none;
+  }
+
+  .dx-input:focus-visible {
+    outline: none !important;
+  }
+
+  .dx-input[type="number"] {
+    font-variant-numeric: tabular-nums;
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  .dx-input[type="number"]::-webkit-inner-spin-button,
+  .dx-input[type="number"]::-webkit-outer-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
+  }
+
+  .dx-field-label {
+    display: block;
+    margin: 0 2px 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-dim);
+  }
+
+  .dx-hint {
+    margin: 6px 2px 0;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--color-faint);
+  }
+
+  /* ----- Popovers (menus, selects) ----- */
+  .dx-pop {
+    min-width: 200px;
+    padding: 6px;
+    border: 1px solid var(--color-line-hi);
+    border-radius: 16px;
+    background: var(--color-pop);
+    box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.7);
+  }
+
+  .dx-pop-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 38px;
+    padding: 0 10px;
+    border-radius: 10px;
+    color: var(--color-ink);
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .dx-pop-item svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    color: var(--color-dim);
+  }
+
+  .dx-pop-item:hover,
+  .dx-pop-item:focus-visible,
+  .dx-pop-item[data-active="true"] {
+    background: var(--color-fill-hi);
+    outline: none !important;
+  }
+
+  .dx-pop-item.is-danger,
+  .dx-pop-item.is-danger svg {
+    color: var(--color-bad);
+  }
+
+  .dx-pop-sep {
+    height: 1px;
+    margin: 6px 4px;
+    background: var(--color-line);
+  }
+
+  /* ----- Scroll areas ----- */
+  .dx-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-hi) transparent;
+  }
+
+  .dx-noscroll {
+    scrollbar-width: none;
+  }
+
+  .dx-noscroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .dx-skel {
+    border-radius: 12px;
+    background: var(--color-fill);
+    animation: dxPulse 1.6s ease-in-out infinite;
+  }
+
+  /* ================================================== Landing page (lx-*) */
+  .lx-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-brand-soft);
+  }
+
+  .lx-h1 {
+    font-size: clamp(44px, 7.4vw, 92px);
+    font-weight: 650;
+    line-height: 0.98;
+    letter-spacing: -0.045em;
+    text-wrap: balance;
+  }
+
+  .lx-h2 {
+    font-size: clamp(32px, 4.6vw, 56px);
+    font-weight: 650;
+    line-height: 1.04;
+    letter-spacing: -0.038em;
+    text-wrap: balance;
+  }
+
+  .lx-h3 {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  .lx-lead {
+    font-size: clamp(16px, 1.5vw, 19px);
+    line-height: 1.6;
+    color: var(--color-dim);
+    text-wrap: pretty;
+  }
+
+  .lx-window {
+    overflow: hidden;
+    border: 1px solid var(--color-line-hi);
+    border-radius: 18px;
+    background: var(--color-bg);
+    box-shadow: 0 40px 80px -40px rgb(0 0 0 / 0.9);
+  }
+
+  .lx-link {
+    color: var(--color-dim);
+    transition: color 0.15s ease;
+  }
+
+  .lx-link:hover {
+    color: var(--color-ink);
+  }
+
+  /* Physical keycap: top face plus a darker skirt that shrinks when pressed. */
+  .lx-key {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border: 1px solid var(--color-line-hi);
+    border-radius: 18px;
+    background: linear-gradient(180deg, #241a13 0%, #1a120d 100%);
+    box-shadow:
+      0 7px 0 0 #0e0906,
+      0 7px 0 1px rgb(251 241 230 / 0.1);
+    color: var(--color-ink);
+    text-align: left;
+    cursor: pointer;
+    transition:
+      transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.2s ease,
+      background 0.2s ease;
+  }
+
+  .lx-key:hover {
+    border-color: rgb(251 241 230 / 0.3);
+  }
+
+  .lx-key[aria-pressed="true"] {
+    transform: translateY(5px);
+    box-shadow:
+      0 2px 0 0 #0e0906,
+      0 2px 0 1px rgb(251 241 230 / 0.1);
+  }
+
+  .lx-key.is-reward {
+    border-color: rgb(245 166 91 / 0.55);
+    background: linear-gradient(180deg, #e8762a 0%, #d6620f 100%);
+    box-shadow:
+      0 7px 0 0 #7a3406,
+      0 7px 0 1px rgb(245 166 91 / 0.35);
+    color: #1a0d05;
+  }
+
+  .lx-key.is-reward[aria-pressed="true"] {
+    box-shadow:
+      0 2px 0 0 #7a3406,
+      0 2px 0 1px rgb(245 166 91 / 0.35);
+  }
+
+  /* Hairline grid used behind the final call to action. */
+  .lx-grid-bg {
+    background-image:
+      linear-gradient(to right, var(--color-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--color-line) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, #000 30%, transparent 80%);
+  }
+}
+
+@keyframes dxPulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes dxSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.dx-spin {
+  animation: dxSpin 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dx-skel,
+  .dx-spin {
+    animation: none;
+  }
+}
+
+/* ----- Print: only the cashier board ----- */
 @media print {
   .no-print {
     display: none !important;
@@ -54,5 +625,17 @@ h3 {
   body {
     background: #ffffff !important;
     color: #09090b !important;
+  }
+  body:has(.print-area) * {
+    visibility: hidden;
+  }
+  body:has(.print-area) .print-area,
+  body:has(.print-area) .print-area * {
+    visibility: visible;
+  }
+  body:has(.print-area) .print-area {
+    position: fixed;
+    inset: 0;
+    margin: auto;
   }
 }

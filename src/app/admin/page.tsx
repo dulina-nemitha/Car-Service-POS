@@ -1,19 +1,52 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import LunexLogo from "@/components/LunexLogo";
 import { useRouter } from "next/navigation";
 import {
-  Building2,
+  Copy,
   ExternalLink,
+  Home,
+  LayoutDashboard,
   LogOut,
+  MoreHorizontal,
   Plus,
-  QrCode,
+  RefreshCw,
   Shield,
-  Sparkles,
   Store,
+  Wand2,
 } from "lucide-react";
+import LunexLogo from "@/components/LunexLogo";
+import { Menu, Select } from "@/components/dash/menu";
+import { ConfirmDialog, Sheet } from "@/components/dash/overlay";
+import Shell from "@/components/dash/shell";
+import { ToastProvider, useToast } from "@/components/dash/toast";
+import {
+  Avatar,
+  Badge,
+  Button,
+  Empty,
+  Field,
+  IconButton,
+  PageHeader,
+  SearchInput,
+  StatStrip,
+  Switch,
+  Tile,
+} from "@/components/dash/ui";
+import { cn } from "@/lib/format";
+
+interface AdminShop {
+  id: string;
+  name: string;
+  slug: string;
+  phone: string | null;
+  address: string | null;
+  currency: string;
+  isActive: boolean;
+  staff: Array<{ id: string; name: string; email: string; role: string }>;
+  _count: { memberships: number; checkIns: number; referrals: number; reviews: number };
+}
 
 interface AdminData {
   staff: { name: string; email: string; role: string };
@@ -24,342 +57,496 @@ interface AdminData {
     totalApprovedServices: number;
     totalPlatformRevenue: number;
   };
-  shops: Array<{
-    id: string;
-    name: string;
-    slug: string;
-    phone: string | null;
-    address: string | null;
-    currency: string;
-    isActive: boolean;
-    staff: Array<{ id: string; name: string; email: string; role: string }>;
-    _count: { memberships: number; checkIns: number; referrals: number; reviews: number };
-  }>;
+  shops: AdminShop[];
 }
 
-export default function SuperAdminPage() {
+type StatusFilter = "all" | "active" | "paused";
+
+const slugify = (s: string) =>
+  s
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+function makePassword() {
+  const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = new Uint32Array(12);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+}
+
+export default function AdminPage() {
+  return (
+    <ToastProvider>
+      <AdminConsole />
+    </ToastProvider>
+  );
+}
+
+function AdminConsole() {
   const router = useRouter();
+  const toast = useToast();
   const [data, setData] = useState<AdminData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [showCreate, setShowCreate] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState<StatusFilter>("all");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [pausing, setPausing] = useState<AdminShop | null>(null);
+  const [pauseOpen, setPauseOpen] = useState(false);
+  const [pauseBusy, setPauseBusy] = useState(false);
 
-  const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
-  const [currency, setCurrency] = useState("LKR");
-  const [ownerName, setOwnerName] = useState("");
-  const [ownerEmail, setOwnerEmail] = useState("");
-  const [ownerPassword, setOwnerPassword] = useState("shop123");
-  const [creating, setCreating] = useState(false);
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 4000);
-  };
-
-  const loadAdmin = useCallback(async () => {
-    try {
-      const res = await fetch("/api/admin/shops", { cache: "no-store" });
-      if (res.status === 401 || res.status === 403) {
-        setAuthError("Sign in as a Lunex Super-Admin (admin@lunex.auto / lunex123) to access this console.");
+  const load = useCallback(
+    async (manual = false) => {
+      if (manual) setRefreshing(true);
+      try {
+        const res = await fetch("/api/admin/shops", { cache: "no-store" });
+        if (res.status === 401 || res.status === 403) {
+          setAuthError("Only Lunex platform admins can open this console.");
+          return;
+        }
+        const json = await res.json();
+        if (!res.ok) toast(json.error || "Couldn't load shops.", { tone: "bad" });
+        else setData(json);
+      } catch {
+        toast("You seem to be offline.", { tone: "bad" });
+      } finally {
         setLoading(false);
-        return;
+        setRefreshing(false);
       }
-      const json = await res.json();
-      setData(json);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    [toast]
+  );
 
   useEffect(() => {
-    loadAdmin();
-  }, [loadAdmin]);
+    load();
+  }, [load]);
 
-  async function handleCreateShop(e: React.FormEvent) {
-    e.preventDefault();
-    setCreating(true);
-    try {
-      const res = await fetch("/api/admin/shops", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          slug: slug || undefined,
-          phone,
-          address,
-          currency,
-          ownerName,
-          ownerEmail,
-          ownerPassword,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        showToast(json.error || "Failed to onboard shop.");
-      } else {
-        setShowCreate(false);
-        setName("");
-        setSlug("");
-        setPhone("");
-        setAddress("");
-        setOwnerName("");
-        setOwnerEmail("");
-        await loadAdmin();
-        showToast(`Onboarded ${json.shop.name}! NFC URL: /tap/${json.shop.slug}`);
-      }
-    } finally {
-      setCreating(false);
-    }
-  }
+  const shops = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return (data?.shops ?? []).filter((s) => {
+      if (status === "active" && !s.isActive) return false;
+      if (status === "paused" && s.isActive) return false;
+      if (!needle) return true;
+      return [s.name, s.slug, s.address ?? "", ...s.staff.map((st) => st.email)].some((v) =>
+        v.toLowerCase().includes(needle)
+      );
+    });
+  }, [data, q, status]);
 
-  async function handleToggleActive(shopId: string, isActive: boolean) {
-    await fetch(`/api/admin/shops/${shopId}`, {
+  async function setActive(shop: AdminShop, isActive: boolean) {
+    // Flip it on screen first; put it back if the server says no.
+    setData((d) => (d ? { ...d, shops: d.shops.map((s) => (s.id === shop.id ? { ...s, isActive } : s)) } : d));
+    const res = await fetch(`/api/admin/shops/${shop.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: !isActive }),
+      body: JSON.stringify({ isActive }),
     });
-    await loadAdmin();
+    if (!res.ok) {
+      setData((d) =>
+        d ? { ...d, shops: d.shops.map((s) => (s.id === shop.id ? { ...s, isActive: !isActive } : s)) } : d
+      );
+      toast("Couldn't change the shop's status.", { tone: "bad" });
+      return;
+    }
+    toast(isActive ? `${shop.name} is live again.` : `${shop.name} is paused.`);
+    load();
   }
 
-  async function handleLogout() {
+  async function signOut() {
     await fetch("/api/auth/staff/session", { method: "POST" });
     router.push("/login");
   }
 
+  const copy = (text: string, what: string) =>
+    navigator.clipboard
+      .writeText(text)
+      .then(() => toast(`${what} copied.`))
+      .catch(() => toast("Couldn't copy.", { tone: "bad" }));
+
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />
+      <div className="dx flex min-h-dvh items-center justify-center" aria-busy="true">
+        <span className="dx-skel h-10 w-40" />
       </div>
     );
   }
 
   if (authError || !data) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center p-6 text-center">
-        <Shield className="h-10 w-10 text-amber-400" />
-        <h1 className="mt-3 text-xl font-bold text-white">Lunex Super-Admin Access</h1>
-        <p className="mt-2 max-w-md text-sm text-zinc-400">{authError}</p>
-        <Link
-          href="/login"
-          className="mt-5 rounded-2xl bg-amber-500 px-6 py-3 text-sm font-bold text-black"
-        >
-          Go to Staff Login
-        </Link>
+      <div className="dx flex min-h-dvh flex-col items-center justify-center p-6 text-center">
+        <span className="text-ink">
+          <LunexLogo height={22} />
+        </span>
+        <div className="dx-tile mt-8 w-full max-w-[380px] p-7">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-fill text-dim">
+            <Shield className="h-5 w-5" aria-hidden />
+          </span>
+          <h1 className="mt-4 text-[20px] font-bold tracking-[-0.02em]">Admin sign-in needed</h1>
+          <p className="mt-2 text-[14px] leading-relaxed text-dim">
+            {authError || "We couldn't load the console. Try again in a moment."}
+          </p>
+          <Link href="/login" className="dx-btn is-solid mt-6 w-full">
+            Go to sign in
+          </Link>
+        </div>
       </div>
     );
   }
 
+  const stats = data.platformStats;
+
   return (
-    <div className="mx-auto min-h-screen max-w-7xl px-4 py-6 sm:px-6">
-      {toast && (
-        <div className="fixed right-4 top-4 z-50 rounded-2xl border border-amber-500/40 bg-zinc-900 px-4 py-3 text-xs font-semibold text-amber-200 shadow-2xl">
-          {toast}
+    <>
+      <Shell
+        nav={[{ id: "shops", label: "Shops", icon: Store, count: stats.totalShops }]}
+        active="shops"
+        onNavigate={() => {}}
+        account={{
+          name: "Lunex Auto",
+          sub: "Platform admin",
+          menu: [
+            { label: "Home page", icon: Home, href: "/" },
+            "separator",
+            { label: "Sign out", icon: LogOut, onSelect: signOut, danger: true },
+          ],
+        }}
+        user={{ name: data.staff.name, sub: data.staff.email, onSignOut: signOut }}
+        topActions={<IconButton label="Refresh" icon={RefreshCw} spinning={refreshing} onClick={() => load(true)} />}
+      >
+        <PageHeader
+          title="Shops"
+          subtitle="Every service centre on Lunex Auto. Add a shop, open its dashboard, or pause it."
+          actions={
+            <Button variant="solid" icon={Plus} onClick={() => setCreateOpen(true)}>
+              Add shop
+            </Button>
+          }
+        />
+
+        <div className="mt-7">
+          <StatStrip
+            items={[
+              { label: "Live shops", value: `${stats.activeShops} of ${stats.totalShops}` },
+              { label: "Customers", value: stats.totalCustomers.toLocaleString() },
+              { label: "Approved services", value: stats.totalApprovedServices.toLocaleString() },
+              {
+                label: "Revenue logged",
+                value: Math.round(stats.totalPlatformRevenue).toLocaleString(),
+                hint: "All shops, all currencies",
+              },
+            ]}
+          />
         </div>
-      )}
 
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-5">
-        <div>
-          <Link href="/" aria-label="Lunex" className="inline-flex items-center">
-            <LunexLogo height={26} />
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold text-white">Super-Admin Console</h1>
-          <p className="text-xs text-zinc-400">
-            Onboard car service businesses, manage NFC boards, and monitor SaaS growth.
-          </p>
+        <div className="mt-8 flex flex-wrap items-center gap-2">
+          <SearchInput value={q} onChange={setQ} placeholder="Search shops, links or owner emails" />
+          <Select<StatusFilter>
+            size="sm"
+            label="Status"
+            value={status}
+            onChange={setStatus}
+            options={[
+              { value: "all", label: "All shops" },
+              { value: "active", label: "Live" },
+              { value: "paused", label: "Paused" },
+            ]}
+          />
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowCreate((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-black hover:bg-amber-400"
-          >
-            <Plus className="h-4 w-4" /> Onboard New Shop
-          </button>
-          <button
-            onClick={handleLogout}
-            className="rounded-xl border border-zinc-800 bg-zinc-900 p-2.5 text-zinc-400 hover:text-white"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
-        </div>
-      </header>
+        <Tile className="mt-4">
+          {shops.length === 0 ? (
+            <Empty
+              icon={Store}
+              title={q || status !== "all" ? "No matches" : "No shops yet"}
+              action={
+                q || status !== "all" ? undefined : (
+                  <Button variant="solid" icon={Plus} onClick={() => setCreateOpen(true)}>
+                    Add the first shop
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            shops.map((s, i) => {
+              const owner = s.staff.find((st) => st.role === "SHOP_OWNER");
+              return (
+                <div key={s.id} className={cn("dx-row", i > 0 && "dx-rule", !s.isActive && "opacity-70")}>
+                  <Avatar name={s.name} tone={s.isActive ? "brand" : "neutral"} />
+                  <span className="dx-row-text">
+                    <b className="flex items-center gap-2">
+                      <span className="truncate">{s.name}</span>
+                      {!s.isActive ? <Badge tone="warn">Paused</Badge> : null}
+                    </b>
+                    <span className="truncate">
+                      /{s.slug}
+                      {owner ? ` · ${owner.email}` : ""}
+                    </span>
+                  </span>
+                  <span className="dx-num hidden gap-5 text-right text-[13px] text-dim md:flex">
+                    <span>
+                      <b className="block text-[14.5px] font-semibold text-ink">{s._count.memberships}</b>members
+                    </span>
+                    <span>
+                      <b className="block text-[14.5px] font-semibold text-ink">{s._count.checkIns}</b>visits
+                    </span>
+                    <span>
+                      <b className="block text-[14.5px] font-semibold text-ink">{s._count.reviews}</b>reviews
+                    </span>
+                  </span>
+                  <Switch
+                    label={s.isActive ? `Pause ${s.name}` : `Make ${s.name} live`}
+                    checked={s.isActive}
+                    onChange={(on) => {
+                      if (on) setActive(s, true);
+                      else {
+                        setPausing(s);
+                        setPauseOpen(true);
+                      }
+                    }}
+                  />
+                  <Menu
+                    label={`Actions for ${s.name}`}
+                    items={[
+                      { label: "Open dashboard", icon: LayoutDashboard, href: `/shop/${s.slug}` },
+                      { label: "Open customer page", icon: ExternalLink, href: `/tap/${s.slug}`, external: true },
+                      {
+                        label: "Copy tap link",
+                        icon: Copy,
+                        onSelect: () => copy(`${window.location.origin}/tap/${s.slug}`, "Tap link"),
+                      },
+                    ]}
+                    trigger={(p) => <IconButton {...p} label="More actions" icon={MoreHorizontal} className="-mr-2" />}
+                  />
+                </div>
+              );
+            })
+          )}
+        </Tile>
+      </Shell>
 
-      {/* Platform KPIs */}
-      <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          { label: "Active Service Shops", value: `${data.platformStats.activeShops} / ${data.platformStats.totalShops}` },
-          { label: "Registered Drivers", value: data.platformStats.totalCustomers },
-          { label: "Approved Services", value: data.platformStats.totalApprovedServices },
-          {
-            label: "Platform GMV Tracked",
-            value: `LKR ${Math.round(data.platformStats.totalPlatformRevenue).toLocaleString()}`,
-          },
-        ].map((k) => (
-          <div key={k.label} className="lunex-glass rounded-3xl p-4">
-            <p className="text-xs font-medium text-[#f0d9c2]">{k.label}</p>
-            <p className="mt-1 text-2xl font-black text-[#ffb366]">{k.value}</p>
-          </div>
-        ))}
-      </section>
+      <CreateShopSheet
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={(name, slug) => {
+          toast(`${name} is set up. Its customer page is /tap/${slug}.`);
+          load();
+        }}
+      />
 
-      {/* Onboard New Shop Form */}
-      {showCreate && (
-        <form
-          onSubmit={handleCreateShop}
-          className="mt-6 rounded-3xl border border-amber-500/40 bg-[#121216] p-6"
-        >
-          <h2 className="flex items-center gap-2 text-base font-bold text-white">
-            <Building2 className="h-5 w-5 text-amber-400" /> Onboard Car Service Business
-          </h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+      <ConfirmDialog
+        open={pauseOpen}
+        onClose={() => setPauseOpen(false)}
+        onConfirm={async () => {
+          setPauseBusy(true);
+          if (pausing) await setActive(pausing, false);
+          setPauseBusy(false);
+          setPauseOpen(false);
+        }}
+        busy={pauseBusy}
+        tone="danger"
+        title={`Pause ${pausing?.name ?? "this shop"}?`}
+        body="Customers who tap its NFC board will see that the shop isn't available. You can turn it back on any time."
+        confirmLabel="Pause shop"
+      />
+    </>
+  );
+}
+
+function CreateShopSheet({
+  open,
+  onClose,
+  onCreated,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onCreated: (name: string, slug: string) => void;
+}) {
+  const toast = useToast();
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [currency, setCurrency] = useState("LKR");
+  const [ownerName, setOwnerName] = useState("");
+  const [ownerEmail, setOwnerEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setName("");
+    setSlug("");
+    setSlugTouched(false);
+    setPhone("");
+    setAddress("");
+    setCurrency("LKR");
+    setOwnerName("");
+    setOwnerEmail("");
+    setPassword(makePassword());
+  }, [open]);
+
+  const finalSlug = slugTouched ? slugify(slug) : slugify(name);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/shops", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          slug: finalSlug,
+          phone,
+          address,
+          currency,
+          ownerName,
+          ownerEmail,
+          ownerPassword: password,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast(json.error || "Couldn't add the shop.", { tone: "bad" });
+        return;
+      }
+      onCreated(json.shop.name, json.shop.slug);
+      onClose();
+    } catch {
+      toast("You seem to be offline.", { tone: "bad" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      onSubmit={submit}
+      title="Add a shop"
+      subtitle="Creates the shop, its customer page and the owner's sign-in."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="solid" loading={busy}>
+            Add shop
+          </Button>
+        </>
+      }
+    >
+      <p className="dx-label">Shop</p>
+      <div className="grid grid-cols-2 gap-4">
+        <Field label="Shop name" className="col-span-2">
+          {(id) => (
             <input
+              id={id}
+              data-autofocus
               required
-              placeholder="Shop Name (e.g. Galle Auto Hub)"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-white"
+              placeholder="Galle Auto Hub"
+              className="dx-input"
             />
-            <input
-              placeholder="Custom Slug (optional, e.g. galle-auto)"
-              value={slug}
-              onChange={(e) => setSlug(e.target.value)}
-              className="rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-white"
-            />
-            <input
-              placeholder="Currency (LKR, USD, INR...)"
+          )}
+        </Field>
+        <Field label="Customer page link" className="col-span-2" hint="Letters, numbers and dashes. Can't be changed later.">
+          {(id) => (
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[14.5px] text-faint">
+                /tap/
+              </span>
+              <input
+                id={id}
+                required
+                value={slugTouched ? slug : finalSlug}
+                onChange={(e) => {
+                  setSlugTouched(true);
+                  setSlug(e.target.value);
+                }}
+                onBlur={() => slugTouched && setSlug(slugify(slug))}
+                placeholder="galle-auto-hub"
+                className="dx-input pl-[52px]"
+              />
+            </div>
+          )}
+        </Field>
+        <Field label="Phone">
+          {(id) => (
+            <input id={id} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="dx-input" />
+          )}
+        </Field>
+        <Field label="Currency">
+          {(id) => (
+            <Select
+              id={id}
+              label="Currency"
               value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-              className="rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-white uppercase"
+              onChange={setCurrency}
+              options={["LKR", "USD", "INR", "AED", "GBP", "EUR", "AUD"].map((c) => ({ value: c, label: c }))}
             />
+          )}
+        </Field>
+        <Field label="Address" className="col-span-2">
+          {(id) => (
+            <input id={id} value={address} onChange={(e) => setAddress(e.target.value)} className="dx-input" />
+          )}
+        </Field>
+      </div>
+
+      <p className="dx-label mt-7">Owner</p>
+      <div className="grid grid-cols-2 gap-4">
+        <Field label="Name">
+          {(id) => (
+            <input id={id} required value={ownerName} onChange={(e) => setOwnerName(e.target.value)} className="dx-input" />
+          )}
+        </Field>
+        <Field label="Email">
+          {(id) => (
             <input
-              placeholder="Shop Phone"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-white"
-            />
-            <input
-              placeholder="Shop Address"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              className="rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-white sm:col-span-2"
-            />
-            <input
-              required
-              placeholder="Shop Owner Name"
-              value={ownerName}
-              onChange={(e) => setOwnerName(e.target.value)}
-              className="rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-white"
-            />
-            <input
-              required
+              id={id}
               type="email"
-              placeholder="Shop Owner Email"
+              required
               value={ownerEmail}
               onChange={(e) => setOwnerEmail(e.target.value)}
-              className="rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-white"
+              className="dx-input"
             />
-            <input
-              required
-              placeholder="Initial Owner Password"
-              value={ownerPassword}
-              onChange={(e) => setOwnerPassword(e.target.value)}
-              className="rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-white"
-            />
-          </div>
-          <div className="mt-4 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowCreate(false)}
-              className="rounded-xl border border-zinc-700 px-4 py-2 text-xs font-semibold text-zinc-300"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={creating}
-              className="rounded-xl bg-amber-500 px-5 py-2 text-xs font-bold text-black"
-            >
-              {creating ? "Creating..." : "Create Shop & Generate NFC Board"}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Tenant Shops List */}
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
-        {data.shops.map((s) => (
-          <div
-            key={s.id}
-            className="lunex-glass rounded-3xl p-5"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-400">
-                  <Store className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white">{s.name}</h3>
-                  <p className="text-xs text-zinc-400">
-                    /tap/{s.slug} • {s.currency}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => handleToggleActive(s.id, s.isActive)}
-                className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
-                  s.isActive
-                    ? "bg-emerald-500/20 text-emerald-300"
-                    : "bg-zinc-800 text-zinc-400"
-                }`}
-              >
-                {s.isActive ? "ACTIVE" : "PAUSED"}
-              </button>
+          )}
+        </Field>
+        <Field
+          label="Temporary password"
+          className="col-span-2"
+          hint="Share it with the owner privately. They sign in at /login."
+        >
+          {(id) => (
+            <div className="flex gap-2">
+              <input
+                id={id}
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                className="dx-input dx-num"
+              />
+              <IconButton label="New password" icon={Wand2} onClick={() => setPassword(makePassword())} className="h-[42px] w-[42px]" />
+              <IconButton
+                label="Copy password"
+                icon={Copy}
+                onClick={() => navigator.clipboard.writeText(password).then(() => toast("Password copied."))}
+                className="h-[42px] w-[42px]"
+              />
             </div>
-
-            {s.address && <p className="mt-2 text-xs text-zinc-500">{s.address}</p>}
-
-            <div className="mt-4 grid grid-cols-4 gap-2 rounded-2xl bg-zinc-950/70 p-3 text-center text-xs">
-              <div>
-                <p className="font-bold text-white">{s._count.memberships}</p>
-                <p className="text-[10px] text-zinc-500">Members</p>
-              </div>
-              <div>
-                <p className="font-bold text-white">{s._count.checkIns}</p>
-                <p className="text-[10px] text-zinc-500">Services</p>
-              </div>
-              <div>
-                <p className="font-bold text-white">{s._count.referrals}</p>
-                <p className="text-[10px] text-zinc-500">Referrals</p>
-              </div>
-              <div>
-                <p className="font-bold text-white">{s._count.reviews}</p>
-                <p className="text-[10px] text-zinc-500">Reviews</p>
-              </div>
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Link
-                href={`/shop/${s.slug}`}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-zinc-100 py-2 text-xs font-bold text-black hover:bg-white"
-              >
-                Open Shop Dashboard <ExternalLink className="h-3.5 w-3.5" />
-              </Link>
-              <Link
-                href={`/tap/${s.slug}`}
-                target="_blank"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-xs font-bold text-amber-300"
-              >
-                <QrCode className="h-3.5 w-3.5" /> NFC Portal
-              </Link>
-            </div>
-          </div>
-        ))}
+          )}
+        </Field>
       </div>
-    </div>
+    </Sheet>
   );
 }
