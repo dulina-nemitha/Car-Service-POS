@@ -1,0 +1,215 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Shop {
+  id                    String   @id @default(cuid())
+  name                  String
+  slug                  String   @unique
+  phone                 String?
+  address               String?
+  currency              String   @default("LKR")
+  googleReviewUrl       String?
+  accentColor           String   @default("#f59e0b")
+  isActive              Boolean  @default(true)
+
+  // Configurable 5-Level Loyalty Ladder
+  level1Perk            String   @default("Free windshield washer fluid top-up & air freshener")
+  level2Perk            String   @default("Free tire pressure & battery health diagnostic")
+  level3Perk            String   @default("Free interior vacuum & exterior foam wash")
+  level4Perk            String   @default("Priority bay booking & skip-the-queue lane")
+  level5DiscountPct     Int      @default(50)
+  level5MaxDiscount     Float?   @default(15000)
+  level5Scope           String   @default("Standard service & labor")
+  maxReferralSkips      Int      @default(2)
+  lostCustomerDays      Int      @default(180)
+
+  // Slow-Day Promo Settings
+  slowDayActive         Boolean  @default(false)
+  slowDayLabel          String   @default("Tuesday Morning Turbo Boost")
+  slowDayDoubleProgress Boolean  @default(true)
+  slowDayDiscountPct    Int      @default(10)
+
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  staff                 StaffUser[]
+  memberships           ShopMembership[]
+  checkIns              ServiceCheckIn[]
+  referrals             Referral[]
+  reviews               Review[]
+  notifications         NotificationLog[]
+}
+
+model StaffUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   // SUPER_ADMIN | SHOP_OWNER | CASHIER
+  shopId       String?
+  shop         Shop?    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+
+  approvedCheckIns ServiceCheckIn[] @relation("ApprovedByStaff")
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  phone     String   @unique
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  vehicles      Vehicle[]
+  memberships   ShopMembership[]
+  checkIns      ServiceCheckIn[]
+  reviews       Review[]
+  notifications NotificationLog[]
+}
+
+model OtpCode {
+  id        String   @id @default(cuid())
+  phone     String
+  code      String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([phone])
+}
+
+model ShopMembership {
+  id                     String   @id @default(cuid())
+  shopId                 String
+  shop                   Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customerId             String
+  customer               Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  currentLevel           Int      @default(0) // 0..5 (5 = reward unlocked)
+  cycleCount             Int      @default(1) // 1 = standard, 2+ = VIP
+  isVip                  Boolean  @default(false)
+  rewardUnlocked         Boolean  @default(false) // true when level 5 reached & not yet redeemed
+  referralSkipsUsed      Int      @default(0)
+  referralCode           String   @unique
+  totalVisits            Int      @default(0)
+  lastVisitAt            DateTime?
+
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  checkIns               ServiceCheckIn[]
+  referralsSent          Referral[] @relation("ReferrerMembership")
+  referralReceived       Referral?  @relation("RefereeMembership")
+
+  @@unique([shopId, customerId])
+}
+
+model Vehicle {
+  id             String   @id @default(cuid())
+  customerId     String
+  customer       Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  plateNumber    String
+  make           String
+  model          String
+  year           Int?
+  oilType        String?
+  currentMileage Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  checkIns       ServiceCheckIn[]
+
+  @@unique([customerId, plateNumber])
+}
+
+model ServiceCheckIn {
+  id                   String         @id @default(cuid())
+  shopId               String
+  shop                 Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  membershipId         String
+  membership           ShopMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  customerId           String
+  customer             Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  vehicleId            String
+  vehicle              Vehicle        @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  status               String         @default("PENDING") // PENDING | APPROVED | REJECTED
+  requestedNote        String?
+  invoiceNumber        String?
+  mileage              Int?
+  serviceSummary       String?
+  oilUsed              String?
+  partsReplaced        String?
+  amountPaid           Float?
+  discountApplied      Float          @default(0)
+  redeemedLevel5Reward Boolean        @default(false)
+  levelsAwarded        Int            @default(1)
+  nextServiceDueAt     DateTime?
+  nextServiceMileage   Int?
+
+  approvedById         String?
+  approvedBy           StaffUser?     @relation("ApprovedByStaff", fields: [approvedById], references: [id])
+  approvedAt           DateTime?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  review               Review?
+
+  @@index([shopId, status])
+}
+
+model Referral {
+  id                   String         @id @default(cuid())
+  shopId               String
+  shop                 Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  referrerMembershipId String
+  referrerMembership   ShopMembership @relation("ReferrerMembership", fields: [referrerMembershipId], references: [id], onDelete: Cascade)
+  refereeMembershipId  String         @unique
+  refereeMembership    ShopMembership @relation("RefereeMembership", fields: [refereeMembershipId], references: [id], onDelete: Cascade)
+
+  status               String         @default("PENDING") // PENDING | REWARDED | CAPPED
+  createdAt            DateTime       @default(now())
+  rewardedAt           DateTime?
+}
+
+model Review {
+  id             String         @id @default(cuid())
+  shopId         String
+  shop           Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customerId     String
+  customer       Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  checkInId      String         @unique
+  checkIn        ServiceCheckIn @relation(fields: [checkInId], references: [id], onDelete: Cascade)
+
+  rating         Int            // 1..5
+  comment        String?
+  routedToGoogle Boolean        @default(false)
+  resolved       Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+}
+
+model NotificationLog {
+  id          String   @id @default(cuid())
+  shopId      String
+  shop        Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  channel     String   @default("IN_APP") // IN_APP | WHATSAPP | SMS
+  type        String   // SERVICE_REMINDER | LOST_CUSTOMER | SLOW_DAY_PROMO | LEVEL_UP | REFERRAL_SKIP
+  title       String
+  message     String
+  whatsappUrl String?
+  status      String   @default("SENT") // SENT | QUEUED | READ
+  createdAt   DateTime @default(now())
+
+  @@index([shopId, createdAt])
+  @@index([customerId, createdAt])
+}

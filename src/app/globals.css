@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #050302;
+  --surface: #140b06;
+  --surface-elevated: #1c1009;
+  --border: rgba(245, 166, 91, 0.18);
+  --border-strong: rgba(245, 166, 91, 0.34);
+  --primary: #e26a18;
+  --accent: #f5a65b;
+  --text: #fbf1e6;
+  --muted: #c8b09a;
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue",
+    system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3 {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", system-ui,
+    sans-serif;
+}
+
+.lunex-glass {
+  background: rgba(20, 11, 6, 0.9);
+  border: 1px solid var(--border);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.lunex-footer-glass {
+  background: linear-gradient(180deg, rgba(20, 11, 6, 0.94), rgba(38, 19, 8, 0.94));
+  border: 1px solid var(--border);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.lunex-text-shadow {
+  text-shadow: 0 2px 16px rgba(5, 3, 2, 0.9);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #09090b !important;
+  }
+}
