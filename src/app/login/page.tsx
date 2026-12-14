@@ -3,7 +3,8 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Loader2, Lock } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { AlertCircle, ArrowLeft, ArrowRight, Check, Loader2, Lock } from "lucide-react";
 import LunexLogo from "@/components/LunexLogo";
 import { DEMO_ACCOUNTS, isDemoKey } from "@/lib/demo";
 
@@ -82,101 +83,133 @@ function StaffLogin() {
 
   if (autoSigning && demo) {
     return (
-      <div className="flex min-h-[100svh] flex-col items-center justify-center gap-5 px-4 text-center">
-        <LunexLogo height={30} />
-        <div className="flex items-center gap-2.5 text-[15px] text-[#C8B09A]" role="status">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          Opening the demo as {demo.who}…
+      <div className="dx flex min-h-[100svh] flex-col items-center justify-center gap-6 px-4 text-center">
+        <LunexLogo height={26} />
+        <div className="dx-tile flex items-center gap-3 px-5 py-4 text-[14px] text-dim" role="status">
+          <Loader2 className="h-4 w-4 animate-spin text-ink" aria-hidden />
+          Opening the demo as <span className="font-semibold text-ink">{demo.who}</span>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-[100svh] flex-col items-center justify-center px-4 py-10">
-      <div className="flex w-full max-w-md flex-col items-center">
-        <Link href="/" aria-label="Lunex" className="mb-6 flex items-center text-[#FBF1E6]">
-          <LunexLogo height={38} />
+    <div className="dx flex min-h-[100svh] flex-col px-4 py-6">
+      <header className="mx-auto flex w-full max-w-[1200px] items-center justify-between sm:px-4">
+        <Link href="/" aria-label="Lunex home" className="text-ink">
+          <LunexLogo height={24} />
         </Link>
+        <Link href="/" className="dx-btn is-quiet is-sm">
+          <ArrowLeft aria-hidden /> Home
+        </Link>
+      </header>
 
-        <div className="lunex-glass w-full rounded-3xl p-7">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[rgba(245,166,91,0.28)] bg-[#E26A18]/20 text-[#F5A65B]">
-              <Lock className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-[20px] font-semibold tracking-[-0.015em] text-[#FBF1E6]">
-                Staff &amp; Admin Sign In
-              </h1>
-              <p className="text-[12px] text-[#C8B09A]">
-                Cashiers, Shop Owners &amp; Lunex Super-Admins
-              </p>
-            </div>
+      <main className="flex flex-1 items-center justify-center py-10">
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          className="w-full max-w-[400px]"
+        >
+          <div className="text-center">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-line-hi bg-tile-hi shadow-[0_3px_0_0_#0e0906]">
+              <Lock className="h-5 w-5 text-brand-soft" aria-hidden />
+            </span>
+            <h1 className="mt-5 text-[28px] font-semibold tracking-[-0.035em]">Staff sign in</h1>
+            <p className="mt-1.5 text-[14.5px] text-dim">For cashiers, shop owners and Lunex admins.</p>
           </div>
 
-          {error && (
-            <div className="mt-4 rounded-2xl border border-red-400/40 bg-red-500/20 px-4 py-2.5 text-xs font-medium text-red-100">
-              {error}
-            </div>
-          )}
+          <form onSubmit={handleSubmit} className="dx-tile mt-8 grid gap-4 p-5 sm:p-6">
+            <AnimatePresence initial={false}>
+              {error && (
+                <motion.p
+                  role="alert"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="dx-callout is-bad overflow-hidden"
+                >
+                  <AlertCircle aria-hidden />
+                  <span>{error}</span>
+                </motion.p>
+              )}
+            </AnimatePresence>
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>
-              <label className="text-[12px] font-medium text-[#C8B09A]">Email</label>
+              <label htmlFor="login-email" className="dx-field-label">
+                Email
+              </label>
               <input
+                id="login-email"
                 type="email"
+                autoComplete="username"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="owner@apexauto.lk"
-                className="mt-1.5 w-full rounded-2xl border border-[rgba(245,166,91,0.25)] bg-[#0C0603]/80 px-4 py-3 text-sm text-[#FBF1E6] placeholder-[#C8B09A]/50 focus:border-[#F5A65B] focus:outline-none"
+                placeholder="you@yourgarage.lk"
+                className="dx-input h-12"
               />
             </div>
 
             <div>
-              <label className="text-[12px] font-medium text-[#C8B09A]">Password</label>
+              <label htmlFor="login-password" className="dx-field-label">
+                Password
+              </label>
               <input
+                id="login-password"
                 type="password"
+                autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="mt-1.5 w-full rounded-2xl border border-[rgba(245,166,91,0.25)] bg-[#0C0603]/80 px-4 py-3 text-sm text-[#FBF1E6] placeholder-[#C8B09A]/50 focus:border-[#F5A65B] focus:outline-none"
+                className="dx-input h-12"
               />
             </div>
 
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full rounded-full bg-[#FBF1E6] py-3.5 text-sm font-semibold text-[#050302] transition-colors duration-150 hover:bg-[#F5A65B] disabled:opacity-50"
-            >
-              {busy ? "Signing in..." : "Sign In"}
+            <button type="submit" disabled={busy} className="dx-btn is-solid is-lg is-block mt-1">
+              {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
+              {busy ? "Signing in…" : "Sign in"}
+              {!busy && <ArrowRight aria-hidden />}
             </button>
           </form>
 
-          <div className="mt-6 border-t border-[rgba(245,166,91,0.16)] pt-4">
-            <p className="text-[11px] font-semibold tracking-wider text-[#C8B09A] uppercase">
-              One-Click Demo Credentials:
-            </p>
-            <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-              {DEMO_LOGINS.map((d) => (
-                <button
-                  type="button"
-                  key={d.email}
-                  onClick={() => {
-                    setEmail(d.email);
-                    setPassword(d.pass);
-                  }}
-                  className="rounded-2xl border border-[rgba(245,166,91,0.2)] bg-[#0C0603]/75 px-3.5 py-2.5 text-left text-xs text-[#FBF1E6] transition-colors duration-150 hover:border-[#F5A65B]"
-                >
-                  <p className="font-semibold">{d.label}</p>
-                  <p className="truncate text-[10px] text-[#C8B09A]">{d.email}</p>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
+          <section className="dx-tile mt-3">
+            <p className="px-5 pb-3 pt-4 text-[13px] font-semibold text-dim">Demo accounts · tap to fill in</p>
+            <ul>
+              {DEMO_LOGINS.map((d) => {
+                const on = email === d.email;
+                return (
+                  <li key={d.email} className="border-t border-line">
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        setEmail(d.email);
+                        setPassword(d.pass);
+                        setError(null);
+                      }}
+                      className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-fill"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[14px] font-semibold">{d.label}</p>
+                        <p className="truncate font-mono text-[12px] text-faint">{d.email}</p>
+                      </div>
+                      {on ? (
+                        <span className="dx-badge is-ok">
+                          <Check aria-hidden /> Filled
+                        </span>
+                      ) : (
+                        <ArrowRight className="h-4 w-4 text-faint" aria-hidden />
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </motion.div>
+      </main>
     </div>
   );
 }

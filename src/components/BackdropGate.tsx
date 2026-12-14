@@ -3,8 +3,8 @@
 import { usePathname } from "next/navigation";
 import HalftoneDotField from "@/components/HalftoneDotField";
 
-/** Dashboards are flat working surfaces: the animated dot field only runs on the public pages. */
-const FLAT_ROUTES = ["/shop", "/admin"];
+/** App screens are flat working surfaces; the landing hero draws its own dot band. */
+const FLAT_ROUTES = ["/shop", "/admin", "/login", "/tap"];
 
 export default function BackdropGate() {
   const pathname = usePathname() || "/";
